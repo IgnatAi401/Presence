@@ -141,6 +141,7 @@ enum SystemProbe {
             repeat with t in ts
                 set u to URL of t
                 if u is not missing value and (u contains "bilibili.com/video/" or u contains "bilibili.com/bangumi/play/" \
+                    or (u contains "bilibili.com/" and u contains "bvid=") or u contains "bilibili.com/medialist/play/" \
                     or u contains "youtube.com/watch" or u contains "youtube.com/shorts/" or u contains "youtube.com/live/") then
                     try
                         with timeout of 2 seconds

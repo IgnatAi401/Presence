@@ -158,7 +158,7 @@ private struct GeneralSettings: View {
 
             Section {
                 HStack {
-                    Text("扫描目录、识别哪些 App、心跳间隔等在配置文件里修改，重启小工具后生效。")
+                    Text("识别哪些 App、心跳间隔等在配置文件里修改，重启小工具后生效。")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("显示配置文件") {
@@ -231,17 +231,65 @@ private struct StatusRow: View {
 
 // MARK: - 项目
 
-/// 每个项目文件夹算科研还是开发；选“按 App”时交给服务器按前台 App 判断
+/// 项目从哪里来：扫描目录（下面每个子文件夹算一个项目）和单独添加的文件夹（任何位置）；
+/// 每个项目算科研还是开发，选“按 App”时交给服务器按前台 App 判断
 private struct ProjectSettings: View {
     @ObservedObject var model: AgentModel
     @State private var error: String?
 
+    /// 单独添加的文件夹名 → 列表里的写法（~/…），用来在分类列表里显示移除按钮和路径
+    private var added: [String: String] {
+        Dictionary(model.config.projectFolders.map { (($0 as NSString).lastPathComponent, $0) },
+                   uniquingKeysWith: { a, _ in a })
+    }
+
     var body: some View {
         Form {
             Section {
+                if model.config.projectRoots.isEmpty {
+                    Text("没有扫描目录").foregroundStyle(.secondary)
+                }
+                ForEach(model.config.projectRoots, id: \.self) { root in
+                    FolderRow(path: root, symbol: "folder.badge.gearshape") {
+                        run { try model.removeProjectRoot(root) }
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("添加扫描目录…") {
+                        pick("选择扫描目录：里面的每个子文件夹都算一个项目") { try model.addProjectRoot($0) }
+                    }
+                }
+            } header: {
+                Text("扫描目录")
+            } footer: {
+                FooterText("扫描目录下的每个子文件夹都算一个项目，例如 ~/Developer 下的 Presence。")
+            }
+
+            Section {
+                if model.config.projectFolders.isEmpty {
+                    Text("还没有单独添加的文件夹").foregroundStyle(.secondary)
+                }
+                ForEach(model.config.projectFolders, id: \.self) { folder in
+                    FolderRow(path: folder, symbol: "folder.fill") {
+                        run { try model.removeProjectFolder(folder) }
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("添加项目文件夹…") {
+                        pick("选择项目文件夹：这个文件夹本身算一个项目") { try model.addProjectFolder($0) }
+                    }
+                }
+            } header: {
+                Text("单独添加的项目")
+            } footer: {
+                FooterText("任何位置的文件夹都可以，文件夹本身算一个项目。")
+            }
+
+            Section {
                 if model.projectNames.isEmpty {
-                    Text("在 \(model.config.projectRoots.joined(separator: "、")) 下没有找到文件夹")
-                        .foregroundStyle(.secondary)
+                    Text("还没有项目，添加扫描目录或项目文件夹").foregroundStyle(.secondary)
                 }
                 ForEach(model.projectNames, id: \.self) { name in
                     Picker(selection: category(name)) {
@@ -249,15 +297,18 @@ private struct ProjectSettings: View {
                         Text("科研").tag("research")
                         Text("开发").tag("dev")
                     } label: {
-                        Label(name, systemImage: "folder").lineLimit(1).truncationMode(.middle)
+                        Label(name, systemImage: added[name] == nil ? "folder" : "folder.fill")
+                            .lineLimit(1).truncationMode(.middle)
+                            .help(added[name] ?? name)
                     }
                     .pickerStyle(.segmented)
+                    .fixedSize()
                 }
             } header: {
                 HStack {
                     Text("项目分类")
                     Spacer()
-                    Text("\(model.config.projectRoots.joined(separator: "、")) · \(model.projectNames.count) 个")
+                    Text("\(model.projectNames.count) 个")
                         .font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
                     Button {
                         model.rescanProjects()
@@ -272,7 +323,7 @@ private struct ProjectSettings: View {
                     if let error {
                         Text(error).font(.caption).foregroundStyle(.red)
                     }
-                    FooterText("在 VS Code、终端、Claude Code、Codex 里打开项目时，按这里的分类显示“搞科研”或“搞开发”，改动立即生效。选“按 App”时由服务器判断：VS Code、Claude、Codex 等算开发，MATLAB、PowerPoint 等算科研。新建文件夹后点右上角的刷新。")
+                    FooterText("实心文件夹是单独添加的项目。在 VS Code、终端、Claude Code、Codex 里打开项目时，按这里的分类显示“搞科研”或“搞开发”，改动立即生效。选“按 App”时由服务器判断：VS Code、Claude、Codex 等算开发，MATLAB、PowerPoint 等算科研。只公开文件夹名，不公开路径。扫描目录里新建文件夹后点右上角的刷新。")
                 }
             }
         }
@@ -283,13 +334,67 @@ private struct ProjectSettings: View {
         Binding {
             model.config.projectCategories[project] ?? ""
         } set: { value in
-            do {
-                try model.setProjectCategory(project, value.isEmpty ? nil : value)
-                error = nil
-            } catch {
-                self.error = "保存失败：\(error.localizedDescription)"
-            }
+            run { try model.setProjectCategory(project, value.isEmpty ? nil : value) }
         }
+    }
+
+    private func run(_ action: () throws -> Void) {
+        do {
+            try action()
+            error = nil
+        } catch {
+            self.error = "保存失败：\(error.localizedDescription)"
+        }
+    }
+
+    /// 系统的选择文件夹面板；设置窗口是菜单栏小工具临时切成的普通窗口，用 sheet 挂在它上面不会被压到后面
+    private func pick(_ message: String, _ add: @escaping (String) throws -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.message = message
+        panel.prompt = "添加"
+        let done: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK else { return }
+            run { for url in panel.urls { try add(url.path) } }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: done)
+        } else {
+            done(panel.runModal())
+        }
+    }
+}
+
+/// 扫描目录的一行：图标 + 路径 + 移除按钮
+private struct FolderRow: View {
+    let path: String
+    let symbol: String
+    let remove: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: symbol).foregroundStyle(.secondary)
+            Text(path).lineLimit(1).truncationMode(.middle).help(path)
+            Spacer()
+            RemoveButton(help: "移除 \(path)", action: remove)
+        }
+    }
+}
+
+private struct RemoveButton: View {
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "minus.circle.fill")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help(help)
     }
 }
 

@@ -6,8 +6,10 @@ public struct AgentConfig: Codable, Equatable, Sendable {
     public var server: String = "https://api.ignat.ai/presence/api"
     /// 设备令牌（服务器 settings.toml 里 [devices] 的 mac 那一行）
     public var token: String = ""
-    /// 项目名只从这些目录下的文件夹名里取，窗口标题的其他内容不会上传
+    /// 扫描目录：下面每个子文件夹都算一个项目。项目名只从扫描目录和单独添加的项目文件夹里取，窗口标题的其他内容不会上传
     public var projectRoots: [String] = ["~/Developer"]
+    /// 单独添加的项目文件夹（可以在任何位置），文件夹本身算一个项目
+    public var projectFolders: [String] = []
     /// 会读取窗口标题来识别项目名的 App（bundle id）
     public var titleApps: [String] = [
         "com.microsoft.VSCode",
@@ -51,6 +53,7 @@ public struct AgentConfig: Codable, Equatable, Sendable {
         server = try c.decodeIfPresent(String.self, forKey: .server) ?? d.server
         token = try c.decodeIfPresent(String.self, forKey: .token) ?? d.token
         projectRoots = try c.decodeIfPresent([String].self, forKey: .projectRoots) ?? d.projectRoots
+        projectFolders = try c.decodeIfPresent([String].self, forKey: .projectFolders) ?? d.projectFolders
         titleApps = try c.decodeIfPresent([String].self, forKey: .titleApps) ?? d.titleApps
         heartbeatSec = try c.decodeIfPresent(Double.self, forKey: .heartbeatSec) ?? d.heartbeatSec
         ttlSec = try c.decodeIfPresent(Double.self, forKey: .ttlSec) ?? d.ttlSec
@@ -82,6 +85,15 @@ public struct AgentConfig: Codable, Equatable, Sendable {
             if s.contains("."), !out.contains(s) { out.append(s) }
         }
         return out
+    }
+
+    /// 设置里选中的文件夹路径存成 ~/… 的写法；已经在列表里（同一个路径）时返回 nil
+    public static func folderEntry(_ path: String, in list: [String]) -> String? {
+        let full = (path as NSString).standardizingPath
+        guard !full.isEmpty, full != "/" else { return nil }
+        let entry = (full as NSString).abbreviatingWithTildeInPath
+        let existing = Set(list.map { (($0 as NSString).expandingTildeInPath as NSString).standardizingPath })
+        return existing.contains(((entry as NSString).expandingTildeInPath as NSString).standardizingPath) ? nil : entry
     }
 
     /// 封面图片的上传 / 查询地址：media/{sha256}

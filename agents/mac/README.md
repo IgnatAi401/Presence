@@ -5,7 +5,7 @@
 | 采集 | 方式 | 需要的权限 |
 | --- | --- | --- |
 | 前台 App | `NSWorkspace` 切换通知 + 每 5 秒检查 | 无 |
-| 项目名 | 白名单 App 的焦点窗口标题，只认 `~/Developer` 下已有的文件夹名，标题其他内容不上传 | 辅助功能 |
+| 项目名 | 白名单 App 的焦点窗口标题，只认设置里的项目（扫描目录下的子文件夹名、单独添加的项目文件夹名），标题其他内容不上传 | 辅助功能 |
 | Claude Code / Codex 工作区 | 标题里没有项目名时，看 `~/.claude/projects` 和 `~/.codex/sessions` 里最近 30 分钟内更新的会话，只取工作区对应的项目名，不读对话内容 | 无 |
 | Safari 网页 | AppleScript 读当前标签页的网址和标题，上报域名和标题（不上报完整网址）。设置里“不公开的网站”中的域名（含子域名）照常上报域名、标题和视频，并加 `private: true`；服务器长期保存浏览记录，公开页只显示“网上冲浪” | 自动化 → Safari |
 | B站 / YouTube 视频 | Safari 已打开时，对视频页标签页执行一小段页面脚本，读播放 / 暂停、进度、时长、倍速，以及视频是否滚出画面（在看评论）；BV 号、分 P、视频 ID 从网址里取。看视频时空闲再久也照常读 | 自动化 → Safari，以及 Safari 的“允许来自 Apple 事件的 JavaScript” |
@@ -34,9 +34,9 @@ scripts/build-app.sh --install    # 构建并安装到 ~/Applications/Presence.a
 4. 打开“音乐”时会询问“Presence 想要控制‘音乐’” → 允许。不小心点了不允许：系统设置 → 隐私与安全性 → 自动化 → Presence，打开“音乐”。
 5. 菜单栏图标 → 设置…，填写接口地址和设备令牌（服务器 `settings.toml` 里 `[devices]` 的 `mac`）。
 
-设置窗口分四页：通用（上报状态、服务器和令牌）、项目（每个项目文件夹算科研 / 开发 / 按 App 判断，存为 `projectCategories`，上报时带上 `category`）、隐私（不公开的网站）、权限。
+设置窗口分四页：通用（上报状态、服务器和令牌）、项目（添加或移除扫描目录 `projectRoots`，其下每个子文件夹算一个项目，默认 `~/Developer`；也可以单独添加任何位置的项目文件夹 `projectFolders`；每个项目算科研 / 开发 / 按 App 判断，存为 `projectCategories`，上报时带上 `category`）、隐私（不公开的网站）、权限。
 
-配置保存在 `~/Library/Application Support/PresenceAgent/config.json`（权限 600）。其中 `projectRoots`、`titleApps`、`agentApps`、`agentActiveSec`、
+配置保存在 `~/Library/Application Support/PresenceAgent/config.json`（权限 600）。其中 `titleApps`、`agentApps`、`agentActiveSec`、
 `heartbeatSec` 等可以手动修改，重启小工具生效。
 
 **签名**：默认临时签名（ad-hoc），每次重新构建后 macOS 会把它当成新 App，需要在系统设置里重新勾选辅助功能

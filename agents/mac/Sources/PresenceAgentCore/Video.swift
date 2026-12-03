@@ -24,6 +24,12 @@ public struct VideoRef: Equatable, Sendable {
                 id = path[1]
             } else if path.count >= 3, path[0] == "bangumi", path[1] == "play" {
                 id = path[2]
+            } else if let bv = query("bvid") {
+                // 稍后再看、收藏夹、合集的连播页（/list/watchlater?bvid=BV…）、活动页 /festival/…：视频 ID 在 bvid 参数里
+                id = bv
+            } else if path.count >= 4, path[0] == "medialist", path[1] == "play", path[3].hasPrefix("BV") {
+                // 旧版连播页 /medialist/play/watchlater/BV…
+                id = path[3]
             }
             guard let id, !id.isEmpty else { return nil }
             let page = query("p").flatMap(Int.init).flatMap { $0 > 1 ? $0 : nil }

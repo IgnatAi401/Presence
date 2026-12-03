@@ -253,7 +253,7 @@ final class AgentModel: ObservableObject {
 
     private func projectMatcher() -> ProjectMatcher {
         if Date().timeIntervalSince(matcherScannedAt) > 300 {
-            matcher = ProjectMatcher.scan(roots: config.projectRoots)
+            matcher = ProjectMatcher.scan(roots: config.projectRoots, folders: config.projectFolders)
             matcherScannedAt = Date()
             projectNames = matcher.allNames
         }
@@ -354,6 +354,42 @@ final class AgentModel: ObservableObject {
         try apply(next)
     }
 
+    /// 添加扫描目录（下面每个子文件夹算一个项目）；已在列表里时什么也不做
+    func addProjectRoot(_ path: String) throws {
+        guard let entry = AgentConfig.folderEntry(path, in: config.projectRoots) else { return }
+        var next = config
+        next.projectRoots.append(entry)
+        try apply(next)
+    }
+
+    func removeProjectRoot(_ entry: String) throws {
+        var next = config
+        next.projectRoots.removeAll { $0 == entry }
+        try applyDroppingStaleCategories(next)
+    }
+
+    /// 单独添加一个项目文件夹（任何位置）；已在列表里时什么也不做
+    func addProjectFolder(_ path: String) throws {
+        guard let entry = AgentConfig.folderEntry(path, in: config.projectFolders) else { return }
+        var next = config
+        next.projectFolders.append(entry)
+        try apply(next)
+    }
+
+    func removeProjectFolder(_ entry: String) throws {
+        var next = config
+        next.projectFolders.removeAll { $0 == entry }
+        try applyDroppingStaleCategories(next)
+    }
+
+    /// 移除目录后，已经不再是项目的文件夹名，它们的分类也一并删掉
+    private func applyDroppingStaleCategories(_ next: AgentConfig) throws {
+        var next = next
+        let names = Set(ProjectMatcher.scan(roots: next.projectRoots, folders: next.projectFolders).allNames)
+        next.projectCategories = next.projectCategories.filter { names.contains($0.key) }
+        try apply(next)
+    }
+
     /// 重新扫描项目文件夹（新建文件夹后在设置里点“刷新”）
     func rescanProjects() {
         matcherScannedAt = .distantPast
@@ -364,6 +400,7 @@ final class AgentModel: ObservableObject {
         try ConfigStore.save(next)
         config = next
         matcherScannedAt = .distantPast
+        _ = projectMatcher() // 设置里的项目列表立即更新
         policy.reset()
         musicPolicy.reset()
         videoPolicy.reset()

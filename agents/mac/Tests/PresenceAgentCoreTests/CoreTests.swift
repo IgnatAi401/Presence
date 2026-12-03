@@ -144,6 +144,30 @@ import Testing
         #expect(m.match(path: "/Users/me/Documents/notes") == nil)
     }
 
+    @Test func addedFoldersAnywhere() {
+        // 单独添加的项目文件夹可以在任何位置；嵌套时取最里层
+        let m = ProjectMatcher(names: ["Presence"], roots: ["/Users/me/Developer"],
+                               folders: ["/Users/me/Documents/课程/EKF-HW", "/Users/me/Documents/课程", "/Users/me/Research/thesis/"])
+        #expect(m.allNames.contains("EKF-HW") && m.allNames.contains("thesis"))
+        #expect(m.match(path: "/Users/me/Documents/课程/EKF-HW/src") == "EKF-HW")
+        #expect(m.match(path: "/Users/me/Documents/课程/notes") == "课程")
+        #expect(m.match(path: "/Users/me/Research/thesis") == "thesis")
+        #expect(m.match(path: "/Users/me/Research/thesis2") == nil)
+        #expect(m.match(path: "/Users/me/Developer/Presence/server") == "Presence")
+        #expect(m.match(title: "main.m — EKF-HW") == "EKF-HW")
+        #expect(m.match(claudeFolder: "-Users-me-Research-thesis-code") == "thesis")
+        #expect(m.match(claudeFolder: "-Users-me-Documents----EKF-HW") == "EKF-HW")
+        #expect(m.match(claudeFolder: "-Users-me-Developer-Presence") == "Presence")
+    }
+
+    @Test func folderEntry() {
+        let home = NSHomeDirectory()
+        #expect(AgentConfig.folderEntry(home + "/Developer/x/", in: []) == "~/Developer/x")
+        #expect(AgentConfig.folderEntry(home + "/Developer", in: ["~/Developer"]) == nil)
+        #expect(AgentConfig.folderEntry("/Volumes/Data/proj", in: []) == "/Volumes/Data/proj")
+        #expect(AgentConfig.folderEntry("/", in: []) == nil)
+    }
+
     @Test func latestSessions() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -322,6 +346,20 @@ import Testing
         #expect(VideoRef.parse("https://www.bilibili.com/video/BV1xx411c7mD?p=1")?.page == nil) // 第 1 P 不记
         #expect(VideoRef.parse("https://www.bilibili.com/bangumi/play/ep12345")?.id == "ep12345")
         #expect(VideoRef.parse("https://m.bilibili.com/video/BV1xx411c7mD")?.site == "bilibili")
+        // 稍后再看、收藏夹连播、活动页：ID 在 bvid 参数里
+        #expect(VideoRef.parse("https://www.bilibili.com/list/watchlater?bvid=BV1Rd1tzqERe&oid=117688747688876")
+            == VideoRef(site: "bilibili", id: "BV1Rd1tzqERe"))
+        #expect(VideoRef.parse("https://www.bilibili.com/list/ml123456?oid=1&bvid=BV1xx411c7mD&p=2")?.page == 2)
+        #expect(VideoRef.parse("https://www.bilibili.com/festival/2025bnj?bvid=BV1xx411c7mD")?.id == "BV1xx411c7mD")
+        #expect(VideoRef.parse("https://www.bilibili.com/list/3546?sid=123&bvid=BV1xx411c7mD")?.id == "BV1xx411c7mD")
+        #expect(VideoRef.parse("https://www.bilibili.com/medialist/play/watchlater/BV1xx411c7mD")?.id == "BV1xx411c7mD")
+        #expect(VideoRef.parse("https://www.bilibili.com/list/watchlater") == nil)
+        #expect(VideoRef.parse("https://www.bilibili.com/cheese/play/ep123") == nil) // 课堂：服务器查不了，不当视频
+        #expect(VideoRef.parse("https://live.bilibili.com/123") == nil)
+        #expect(VideoRef.parse("https://music.youtube.com/watch?v=dQw4w9WgXcQ")?.id == "dQw4w9WgXcQ")
+        #expect(VideoRef.parse("https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1")?.id == "dQw4w9WgXcQ")
+        #expect(VideoRef.parse("https://www.youtube.com/live/abc123")?.id == "abc123")
+        #expect(VideoRef.parse("https://www.youtube.com/") == nil)
         #expect(VideoRef.parse("https://www.bilibili.com/") == nil)
         #expect(VideoRef.parse("https://space.bilibili.com/123") == nil)
     }
