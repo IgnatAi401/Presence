@@ -13,6 +13,25 @@
   <link rel="stylesheet" href="/pages.css">
   <!-- / 和 /history 是同一个页面的两个视图：先按地址定好显示哪个，免得闪一下另一个 -->
   <script>document.documentElement.dataset.view = /^\/history\/?$/.test(location.pathname) ? "history" : "now";</script>
+  <!-- 分享预览（Open Graph / Twitter Card）：图片 1200×630 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ignat.ai">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://now.ignat.ai/">
+  <meta property="og:title" content="Now · Ignat">
+  <meta property="og:description" content="Ignat 此刻大致在做什么：在线状态、今天的时间线和历史统计。">
+  <meta property="og:image" content="https://now.ignat.ai/og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ignat.ai 频道卡片：now. —— Ignat 此刻大致在做什么">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@IgnatAi401">
+  <meta name="twitter:creator" content="@IgnatAi401">
+  <meta name="twitter:title" content="Now · Ignat">
+  <meta name="twitter:description" content="Ignat 此刻大致在做什么：在线状态、今天的时间线和历史统计。">
+  <meta name="twitter:image" content="https://now.ignat.ai/og.jpg">
+  <meta name="twitter:image:alt" content="ignat.ai 频道卡片：now. —— Ignat 此刻大致在做什么">
 </head>
 <body>
   <!-- 两个视图各一张立绘，固定在背景网格上面、内容下面（见 style.css 的 .mascot） -->
