@@ -20,6 +20,7 @@ class CalendarSettings:
     name: str = "课程表"
     title_strip: str | None = None  # 正则：从事件标题里去掉的部分（教室、教师等）
     refresh_hours: float = 6
+    helper: str = ""  # 读课表小助手 PresenceCalendar.app 的路径（相对 server/）；空着用 agents/calendar/build/ 里的
 
 
 @dataclass

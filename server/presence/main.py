@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel, Field, model_validator
 
 from . import stats
-from .config import CONFIG_DIR, Settings
+from .config import CONFIG_DIR, SERVER_DIR, Settings
 from .db import DB
 from .engine import Engine, Snapshot, public_host
 from .rules import Rules
@@ -481,7 +481,8 @@ class Presence:
         if not cal.enabled:
             return
         try:
-            courses = await asyncio.to_thread(fetch_courses, cal.name, cal.title_strip)
+            helper = SERVER_DIR / cal.helper if cal.helper else None
+            courses = await asyncio.to_thread(fetch_courses, cal.name, cal.title_strip, None, helper)
         except CalendarUnavailable as exc:
             log.warning("读不到课表，继续使用缓存：%s", exc)
             return
