@@ -2,22 +2,29 @@ import Foundation
 
 /// 从窗口标题里找出项目名。
 ///
-/// 只认 projectRoots 下已有的文件夹名，所以上传的只会是项目名，不会是文件名、命令或其他标题内容。
+/// 只认扫描目录（projectRoots）下已有的文件夹名和单独添加的项目文件夹（projectFolders）的名字，
+/// 所以上传的只会是项目名，不会是文件名、命令或其他标题内容。
 public struct ProjectMatcher: Sendable {
     private let names: [String: String] // 小写 → 文件夹原名
     private let roots: [String] // 展开后的根目录绝对路径
+    private let folders: [(path: String, name: String)] // 单独添加的项目文件夹，长路径在前
 
-    public init(names: [String], roots: [String] = []) {
+    public init(names: [String], roots: [String] = [], folders: [String] = []) {
+        let folders = folders.map { (($0 as NSString).expandingTildeInPath as NSString).standardizingPath }
+            .filter { $0.count > 1 }
+            .map { (path: $0, name: ($0 as NSString).lastPathComponent) }
+            .sorted { $0.path.count > $1.path.count }
         var map: [String: String] = [:]
-        for n in names where !n.isEmpty {
+        for n in names + folders.map(\.name) where !n.isEmpty {
             map[n.lowercased()] = n
         }
         self.names = map
         self.roots = roots.map { ($0 as NSString).expandingTildeInPath }
+        self.folders = folders
     }
 
-    /// 列出各根目录下的子文件夹（不含隐藏文件夹）。
-    public static func scan(roots: [String], fileManager: FileManager = .default) -> ProjectMatcher {
+    /// 列出各扫描目录下的子文件夹（不含隐藏文件夹），加上单独添加的项目文件夹。
+    public static func scan(roots: [String], folders: [String] = [], fileManager: FileManager = .default) -> ProjectMatcher {
         var found: [String] = []
         for root in roots {
             let path = (root as NSString).expandingTildeInPath
@@ -30,7 +37,7 @@ public struct ProjectMatcher: Sendable {
                 found.append(item.lastPathComponent)
             }
         }
-        return ProjectMatcher(names: found, roots: roots)
+        return ProjectMatcher(names: found, roots: roots, folders: folders)
     }
 
     public var count: Int { names.count }
@@ -65,10 +72,14 @@ public struct ProjectMatcher: Sendable {
         return nil
     }
 
-    /// 从工作区路径里找项目名：根目录下的第一级文件夹，例如 ~/Developer/Presence/agents/mac → Presence。
-    /// 不在根目录下的（比如 Codex 的 worktree）退回到从右往左找和项目名一致的路径片段。
+    /// 从工作区路径里找项目名：先看是否在单独添加的项目文件夹里（嵌套时取最里层），
+    /// 再看扫描目录下的第一级文件夹，例如 ~/Developer/Presence/agents/mac → Presence。
+    /// 都不在的（比如 Codex 的 worktree）退回到从右往左找和项目名一致的路径片段。
     public func match(path: String) -> String? {
         let path = (path as NSString).expandingTildeInPath
+        if let hit = folders.first(where: { path == $0.path || path.hasPrefix($0.path + "/") }) {
+            return hit.name
+        }
         for root in roots where path.hasPrefix(root + "/") {
             let first = path.dropFirst(root.count + 1).split(separator: "/").first.map(String.init) ?? ""
             if let hit = names[first.lowercased()] { return hit }
@@ -82,6 +93,11 @@ public struct ProjectMatcher: Sendable {
     /// 从 Claude Code 的工作区文件夹名（路径编码后）里找项目名。
     /// 编码会丢失信息（"/" 和 "-" 都变成 "-"），所以按根目录前缀 + 已知项目名比对，取最长的匹配。
     public func match(claudeFolder folder: String) -> String? {
+        // 单独添加的文件夹：完整路径编码后比对，长路径在前，所以嵌套时取最里层
+        for f in folders {
+            let encoded = AgentWorkspace.claudeEncode(f.path)
+            if folder == encoded || folder.hasPrefix(encoded + "-") { return f.name }
+        }
         var best: String?
         for root in roots {
             let prefix = AgentWorkspace.claudeEncode(root) + "-"
