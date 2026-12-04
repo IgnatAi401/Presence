@@ -484,15 +484,16 @@ LOOP_START_SEC = 15  # ……新进度又回到开头这么多秒内，就当作
 
 
 def _looped(cur: Feed, data: dict, ts: float) -> bool:
-    """同一首歌 / 同一个视频一直在放，进度从结尾跳回开头（单曲循环），算新的一次。"""
-    if cur.category not in ("music", "video") or cur.data.get("state") != "playing":
+    """同一首歌 / 同一个视频放到结尾又从头开始（单曲循环，或放完暂停后重播），算新的一次。"""
+    if cur.category not in ("music", "video"):
         return False
     pos, dur, new = cur.data.get("position"), cur.data.get("duration"), data.get("position")
     if not all(isinstance(x, (int, float)) for x in (pos, dur, new)) or dur <= LOOP_END_SEC * 2:
         return False
     rate = cur.data.get("rate")
     rate = rate if isinstance(rate, (int, float)) and rate > 0 else 1
-    expected = pos + (ts - (cur.data_ts or ts)) * rate
+    playing = cur.data.get("state") == "playing"
+    expected = pos + (ts - (cur.data_ts or ts)) * rate if playing else pos
     return expected >= dur - LOOP_END_SEC and new < min(LOOP_START_SEC, pos)
 
 
@@ -630,7 +631,7 @@ class Engine:
         prev = self.ended.pop(key, None)
         if prev is not None and ts < (prev.until or 0):
             session = session or prev.session  # 暂停后在余温内继续（同一首或下一首）
-        if prev is not None and (prev.identity != identity or ts >= (prev.until or 0)
+        if prev is not None and (prev.identity != identity or ts >= (prev.until or 0) or _looped(prev, data, ts)
                                  or bool(prev.data.get("private")) != bool(data.get("private"))):
             prev = None
         tier = self.rules.tier(category)
