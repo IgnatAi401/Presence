@@ -479,6 +479,23 @@ def _feed_spec(kind: str, data: dict) -> tuple[str, bool, tuple] | None:
     return None
 
 
+LOOP_END_SEC = 10  # 推算进度离结尾不到这么多秒……
+LOOP_START_SEC = 15  # ……新进度又回到开头这么多秒内，就当作循环播放重新开始
+
+
+def _looped(cur: Feed, data: dict, ts: float) -> bool:
+    """同一首歌 / 同一个视频一直在放，进度从结尾跳回开头（单曲循环），算新的一次。"""
+    if cur.category not in ("music", "video") or cur.data.get("state") != "playing":
+        return False
+    pos, dur, new = cur.data.get("position"), cur.data.get("duration"), data.get("position")
+    if not all(isinstance(x, (int, float)) for x in (pos, dur, new)) or dur <= LOOP_END_SEC * 2:
+        return False
+    rate = cur.data.get("rate")
+    rate = rate if isinstance(rate, (int, float)) and rate > 0 else 1
+    expected = pos + (ts - (cur.data_ts or ts)) * rate
+    return expected >= dur - LOOP_END_SEC and new < min(LOOP_START_SEC, pos)
+
+
 def _media_meta(category: str, data: dict, identity: tuple) -> dict[str, Any] | None:
     """历史明细：key 区分歌曲、游戏、视频或手机 App，设备来源另存。"""
     if category == "phone":
@@ -602,6 +619,11 @@ class Engine:
             if prev is not None and bool(prev.data.get("private")) != bool(data.get("private")):
                 self.ended.pop(key)
             return
+        if cur and _looped(cur, data, ts):
+            # 单曲循环 / 视频循环：从结尾跳回开头，算新的一次播放，连续时长接着算
+            session = cur.session
+            self._end_feed(key, ts)
+            cur = None
         if cur:
             cur.data, cur.last_ts, cur.data_ts, cur.expires = data, ts, ts, ts + ttl
             return
