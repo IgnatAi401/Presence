@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from .db import DB
 from .engine import ACTIVITY, ANCHOR
+from .music import MusicKeys
 from .rules import Rules
 
 MAX_DAYS = 400  # 一次最多查多少天
@@ -193,21 +194,29 @@ def _media(db: DB, types: list[str], a: float, b: float, now: float, private: bo
     return _clip(db.media_rows(types, a, b, include_private=private), a, b, now)
 
 
-def media_rank(rows: list[dict[str, Any]], limit: int | None = TOP_N) -> list[dict[str, Any]]:
-    """按内容汇总时长和播放次数（暂停后继续的算同一次），从多到少。"""
+def media_rank(rows: list[dict[str, Any]], music: MusicKeys, limit: int | None = TOP_N) -> list[dict[str, Any]]:
+    """按内容汇总时长和播放次数（暂停后继续的算同一次），从多到少。
+
+    同一首歌在不同播放器里写法不同，按 music.py 的规则合成一首，显示播放次数最多的那种写法。
+    """
+    song_keys = iter(music.group((r["artist_or_owner"], r["title"]) for r in rows if r["type"] == "music"))
     acc: dict[tuple[str, str], dict[str, Any]] = {}
     plays: dict[tuple[str, str], set[str]] = defaultdict(set)
+    names: dict[tuple[str, str], dict[tuple[str | None, str | None], set[str]]] = defaultdict(lambda: defaultdict(set))
     for r in rows:
-        k = (r["type"], r["key"])
-        it = acc.setdefault(k, {"key": r["key"], "title": None, "artist": None, "seconds": 0.0})
-        it["title"] = it["title"] or r["title"]
-        it["artist"] = it["artist"] or r["artist_or_owner"]
+        k = (r["type"], next(song_keys) if r["type"] == "music" else r["key"])
+        it = acc.setdefault(k, {"key": k[1], "title": None, "artist": None, "seconds": 0.0})
         it["seconds"] += r["end"] - r["start"]
         plays[k].add(r["play"])
-    out = sorted(acc.values(), key=lambda x: -x["seconds"])
+        names[k][(r["title"], r["artist_or_owner"])].add(r["play"])
     for k, it in acc.items():
+        # 有标题的优先（视频标题可能还没查到），其次播放次数多的
+        (title, artist), _ = max(names[k].items(), key=lambda x: (x[0][0] is not None, len(x[1])))
+        it["title"] = title
+        it["artist"] = artist or next((a for _, a in names[k] if a), None)
         it["seconds"] = round(it["seconds"])
         it["plays"] = len(plays[k])
+    out = sorted(acc.values(), key=lambda x: -x["seconds"])
     return out[:limit] if limit else out
 
 
@@ -229,8 +238,8 @@ def history(db: DB, rules: Rules, days: list[Date], now: float, tz: ZoneInfo, st
         "from": days[0].isoformat(),
         "to": days[-1].isoformat(),
         "days": out_days,
-        "games": media_rank([m for m in media if m["type"] == "game"]),
-        "music": media_rank([m for m in media if m["type"] == "music"]),
+        "games": media_rank([m for m in media if m["type"] == "game"], rules.music),
+        "music": media_rank([m for m in media if m["type"] == "music"], rules.music),
         "names": names(rules, cats),
         "updated_at": now,
     }
@@ -297,7 +306,7 @@ def summary(db: DB, rules: Rules, days: list[Date], group: str, now: float, tz: 
 
     items: list[dict[str, Any]]
     if group in MEDIA_GROUPS:
-        items = media_rank(keep(_media(db, [MEDIA_GROUPS[group]], a, b, now, private=True)), limit=None)
+        items = media_rank(keep(_media(db, [MEDIA_GROUPS[group]], a, b, now, private=True)), rules.music, limit=None)
     elif group == "site":
         rows = keep(_clip(db.web_history(a, b), a, b, now))
         acc: dict[str, list] = defaultdict(list)

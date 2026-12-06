@@ -81,3 +81,23 @@ apps:
 players:
   apple_music: Apple Music
   aimp: AIMP
+
+# 听歌统计的手动合并（AIMP 和 Apple Music 写法差太多、规则合不了的）
+#   一般差异（大小写、合作歌手写法和顺序、feat、Radio Edit / Extended 等版本后缀）会自动合并，不用写在这里。
+#   artists：同一位歌手的不同名字，写成 别名: 统一后的名字；歌名相同、歌手按这里换算后有重合就算同一首
+#   songs：整首歌的别名，写成 "歌手 - 歌名": "歌手 - 歌名"（歌名本身不同时用，例如译名）
+#   大小写、feat 不用照抄，改完重启服务器生效；原始记录不改，只影响统计
+music_aliases:
+  artists:
+    Abel Tesfaye: The Weeknd
+    Nanawoakari: ナナヲアカリ
+    NANAOAKARI: ナナヲアカリ
+    Yorushika: ヨルシカ
+    ZUTOMAYO: ずっと真夜中でいいのに。
+    れをる: Reol
+    CHIAKI SATO: 佐藤千亜妃
+    瑞葵(mizuki): mizuki
+    泽野弘之(SawanoHiroyuki[nZk]): SawanoHiroyuki[nZk]
+    郑浩Z-Hao: 郑浩
+  songs:
+    "DAOKO - Uchiagehanabi": "DAOKO - 打上花火"

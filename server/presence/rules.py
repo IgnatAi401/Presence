@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from .music import MusicKeys
+
 REFERENCE = "reference"
 PHONE = "phone"  # 手机 App 类活动；Mac 上的同款 App 也归这里，按设备来源区分
 
@@ -58,6 +60,7 @@ class Rules:
     phone_apps: dict[str, PhoneApp] = field(default_factory=dict)
     players: dict[str, str] = field(default_factory=dict)  # 音乐信号的 player → 显示名
     mac_apps: dict[str, str] = field(default_factory=dict)  # Mac bundle id → phone_apps 的键
+    music: MusicKeys = field(default_factory=MusicKeys)  # 歌曲统计 key（含别名）
 
     @classmethod
     def load(cls, path: Path) -> Rules:
@@ -84,6 +87,7 @@ class Rules:
             phone_apps=phone_apps,
             players=raw.get("players") or {},
             mac_apps={a.mac: k for k, a in phone_apps.items() if a.mac},
+            music=MusicKeys((raw.get("music_aliases") or {}).get("artists"), (raw.get("music_aliases") or {}).get("songs")),
         )
 
     def is_serious(self, category: str | None) -> bool:

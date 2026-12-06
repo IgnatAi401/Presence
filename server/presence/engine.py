@@ -497,7 +497,7 @@ def _looped(cur: Feed, data: dict, ts: float) -> bool:
     return expected >= dur - LOOP_END_SEC and new < min(LOOP_START_SEC, pos)
 
 
-def _media_meta(category: str, data: dict, identity: tuple) -> dict[str, Any] | None:
+def _media_meta(rules: Rules, category: str, data: dict, identity: tuple) -> dict[str, Any] | None:
     """历史明细：key 区分歌曲、游戏、视频或手机 App，设备来源另存。"""
     if category == "phone":
         app = data.get("app")
@@ -511,7 +511,7 @@ def _media_meta(category: str, data: dict, identity: tuple) -> dict[str, Any] | 
         title, artist = data.get("title") or "", data.get("artist") or ""
         if not title:
             return None
-        return {"type": "music", "key": f"{artist} - {title}" if artist else title, "title": title,
+        return {"type": "music", "key": rules.music.key(artist, title), "title": title,
                 "artist": artist or None, "album": data.get("album") or None, "player": data.get("player")}
     if category == "video":
         site, vid, page = identity
@@ -644,7 +644,7 @@ class Engine:
         if data.get("private"):
             meta["private"] = True
         iv = self.open(ACTIVITY, category, ts, source=source, detail=detail, meta=meta)
-        if media := _media_meta(category, data, identity):
+        if media := _media_meta(self.rules, category, data, identity):
             # 暂停后在余温内继续同一首（同一个游戏、同一个视频），算同一次播放
             media["play"] = prev.interval.meta.get("media", {}).get("play") if prev is not None else None
             media["play"] = media["play"] or iv.id

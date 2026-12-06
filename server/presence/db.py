@@ -99,7 +99,7 @@ MIGRATIONS = [
     CREATE TABLE media_log (
         id TEXT PRIMARY KEY,             -- 对应 segments 里同一段的 id
         type TEXT NOT NULL,              -- game / music / video / app
-        key TEXT NOT NULL,               -- 汇总用：游戏是 Steam appid（非 Steam 用进程名或游戏名），歌是“歌手 - 歌名”，
+        key TEXT NOT NULL,               -- 汇总用：游戏是 Steam appid（非 Steam 用进程名或游戏名），歌是“首位歌手 - 歌名”（归一后，见 music.py），
                                          -- 视频是“网站:视频 ID”，例如 bilibili:BV1xx411c7mD
         title TEXT,                      -- 视频标题查到后才补上，可能暂时为 NULL
         artist_or_owner TEXT,            -- 歌手；视频的 UP 主 / 频道
